@@ -1,0 +1,14 @@
+import 'dotenv/config';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {openStorage} from './storage.js';
+import {createApp} from './app.js';
+const root=fileURLToPath(new URL('..',import.meta.url));
+const storage=await openStorage({mongoUri:process.env.MONGODB_URI,dbName:process.env.MONGODB_DB||'rovaware',dataDir:resolve(root,process.env.DATA_DIR||'data')});
+const {app,tick}=createApp({storage,frontendOrigin:process.env.FRONTEND_ORIGIN||'http://localhost:5173',secureCookies:process.env.SECURE_COOKIES==='true',frontendDist:resolve(root,'../frontend/dist')});
+const port=Number(process.env.PORT||5000),host=process.env.HOST||'127.0.0.1';
+const server=app.listen(port,host,()=>console.log('RovaWare backend: http://'+host+':'+port+' | '+storage.mode+' | social sandbox'));
+const timer=setInterval(()=>tick().catch(e=>console.error('Scheduler:',e.message)),1000);
+await tick();
+const stop=()=>{clearInterval(timer);server.close(async()=>{await storage.close();process.exit(0)})};
+process.on('SIGINT',stop);process.on('SIGTERM',stop);
